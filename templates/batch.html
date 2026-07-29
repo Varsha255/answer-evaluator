@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Batch Upload &mdash; Answer Evaluation Report{% endblock %}
+
+{% block content %}
+<section class="panel">
+  <p class="panel__eyebrow">Batch Grading</p>
+  <p class="helper-text">
+    Upload a CSV with columns <code>question</code>, <code>model_answer</code>,
+    <code>student_answer</code> (and optionally <code>max_marks</code> per row).
+    Every row is scored automatically and a results CSV downloads when it's done &mdash;
+    no per-answer manual grading required.
+  </p>
+
+  <form id="batchForm" class="ledger-form" enctype="multipart/form-data">
+    <label class="field">
+      <span class="field__label">CSV File</span>
+      <input type="file" name="csv_file" id="csv_file" accept=".csv" required />
+    </label>
+    <label class="field field--inline">
+      <span class="field__label">Default Max Marks</span>
+      <input type="number" name="max_marks" id="batch_max_marks" value="10" min="1" step="0.5" />
+    </label>
+    <button type="submit" class="btn btn--primary" id="batchSubmitBtn">Grade Batch &amp; Download Results</button>
+  </form>
+
+  <p class="helper-text" style="margin-top: 1.5rem;">
+    Need a starting template?
+    <a href="{{ url_for('static', filename='sample_batch.csv') }}" download>Download a sample CSV</a>.
+  </p>
+
+  <p id="batchError" class="error-text" hidden></p>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('batchForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const errEl = document.getElementById('batchError');
+  errEl.hidden = true;
+  const btn = document.getElementById('batchSubmitBtn');
+  btn.disabled = true;
+  btn.textContent = 'Grading batch…';
+
+  const formData = new FormData();
+  formData.append('csv_file', document.getElementById('csv_file').files[0]);
+  formData.append('max_marks', document.getElementById('batch_max_marks').value);
+
+  try {
+    const res = await fetch('/batch', { method: 'POST', body: formData });
+    if (!res.ok) {
+      const data = await res.json();
+      throw new Error(data.error || 'Batch evaluation failed.');
+    }
+    const blob = await res.blob();
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'evaluation_results.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } catch (err) {
+    errEl.hidden = false;
+    errEl.textContent = err.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Grade Batch & Download Results';
+  }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>{% block title %}Answer Evaluation Report{% endblock %}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <div class="sheet">
+    <header class="letterhead">
+      <div class="letterhead__mark" aria-hidden="true">
+        <svg viewBox="0 0 48 48" width="40" height="40">
+          <circle cx="24" cy="24" r="21" fill="none" stroke="var(--ink-red)" stroke-width="2.5"/>
+          <path d="M14 25 L21 32 L35 16" fill="none" stroke="var(--ink-red)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="letterhead__text">
+        <p class="letterhead__eyebrow">Form A-7 &mdash; Semantic Grading Ledger</p>
+        <h1 class="letterhead__title">Answer Evaluation Report</h1>
+      </div>
+    </header>
+
+    <nav class="tabs">
+      <a href="{{ url_for('index') }}" class="tab {{ 'is-active' if request.path == '/' else '' }}">Evaluate</a>
+      <a href="{{ url_for('batch_page') }}" class="tab {{ 'is-active' if request.path == '/batch' else '' }}">Batch Upload</a>
+      <a href="{{ url_for('history_page') }}" class="tab {{ 'is-active' if request.path == '/history' else '' }}">History Ledger</a>
+      <span class="tab tab--engine" id="engineBadge" title="Active similarity engine">engine: {{ engine if engine else '...' }}</span>
+    </nav>
+
+    <main class="sheet__body">
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer class="sheet__footer">
+      <span>Stamped &amp; scored automatically &mdash; BERT semantic similarity + keyword coverage</span>
+    </footer>
+  </div>
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

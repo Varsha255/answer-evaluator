@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% block title %}Evaluate &mdash; Answer Evaluation Report{% endblock %}
+
+{% block content %}
+<section class="panel">
+  <p class="panel__eyebrow">Single Response</p>
+  <form id="evalForm" class="ledger-form" autocomplete="off">
+    <label class="field">
+      <span class="field__label">Question <span class="field__hint">(optional, for context)</span></span>
+      <input type="text" name="question" id="question" placeholder="e.g. Explain the process of photosynthesis." />
+    </label>
+
+    <label class="field">
+      <span class="field__label">Model / Reference Answer</span>
+      <textarea name="model_answer" id="model_answer" rows="5" required
+        placeholder="Paste the ideal or reference answer here&hellip;"></textarea>
+    </label>
+
+    <label class="field">
+      <span class="field__label">Student's Answer</span>
+      <textarea name="student_answer" id="student_answer" rows="5" required
+        placeholder="Paste the descriptive response to be evaluated&hellip;"></textarea>
+    </label>
+
+    <label class="field field--inline">
+      <span class="field__label">Max Marks</span>
+      <input type="number" name="max_marks" id="max_marks" value="10" min="1" step="0.5" />
+    </label>
+
+    <button type="submit" class="btn btn--primary" id="submitBtn">Grade Answer</button>
+  </form>
+</section>
+
+<section class="panel panel--result" id="resultPanel" hidden>
+  <p class="panel__eyebrow">Result Slip</p>
+  <div class="result">
+    <div class="result__stamp" id="stampWrap">
+      <svg viewBox="0 0 160 160" width="140" height="140" class="stamp-svg">
+        <circle cx="80" cy="80" r="70" fill="none" stroke="var(--ink-red)" stroke-width="4" stroke-dasharray="3 5"/>
+        <circle cx="80" cy="80" r="58" fill="none" stroke="var(--ink-red)" stroke-width="2"/>
+      </svg>
+      <div class="result__score" id="scoreText">--</div>
+      <div class="result__label" id="gradeLabel">&nbsp;</div>
+    </div>
+
+    <div class="result__breakdown">
+      <div class="metric">
+        <div class="metric__row">
+          <span>Semantic Similarity (BERT)</span>
+          <span id="semVal">0%</span>
+        </div>
+        <div class="bar"><div class="bar__fill bar__fill--teal" id="semBar"></div></div>
+      </div>
+      <div class="metric">
+        <div class="metric__row">
+          <span>Keyword Coverage</span>
+          <span id="kwVal">0%</span>
+        </div>
+        <div class="bar"><div class="bar__fill bar__fill--red" id="kwBar"></div></div>
+      </div>
+
+      <div class="keywords">
+        <div class="keywords__col">
+          <p class="keywords__title">Matched terms</p>
+          <ul id="matchedList" class="chip-list chip-list--matched"></ul>
+        </div>
+        <div class="keywords__col">
+          <p class="keywords__title">Missing terms</p>
+          <ul id="missingList" class="chip-list chip-list--missing"></ul>
+        </div>
+      </div>
+
+      <ul class="notes" id="notesList"></ul>
+    </div>
+  </div>
+</section>
+
+<section class="panel panel--muted" id="errorPanel" hidden>
+  <p id="errorText" class="error-text"></p>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const form = document.getElementById('evalForm');
+  const resultPanel = document.getElementById('resultPanel');
+  const errorPanel = document.getElementById('errorPanel');
+  const submitBtn = document.getElementById('submitBtn');
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    errorPanel.hidden = true;
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Grading…';
+
+    const payload = {
+      question: document.getElementById('question').value,
+      model_answer: document.getElementById('model_answer').value,
+      student_answer: document.getElementById('student_answer').value,
+      max_marks: document.getElementById('max_marks').value,
+    };
+
+    try {
+      const res = await fetch('/evaluate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Evaluation failed.');
+      renderResult(data);
+    } catch (err) {
+      errorPanel.hidden = false;
+      document.getElementById('errorText').textContent = err.message;
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Grade Answer';
+    }
+  });
+
+  function renderResult(data) {
+    resultPanel.hidden = false;
+    document.getElementById('scoreText').textContent = `${data.final_score} / ${data.max_marks}`;
+    document.getElementById('gradeLabel').textContent = data.grade_label;
+
+    document.getElementById('semVal').textContent = `${data.semantic_similarity_pct}%`;
+    document.getElementById('kwVal').textContent = `${data.keyword_coverage_pct}%`;
+    document.getElementById('semBar').style.width = `${data.semantic_similarity_pct}%`;
+    document.getElementById('kwBar').style.width = `${data.keyword_coverage_pct}%`;
+
+    const matchedList = document.getElementById('matchedList');
+    const missingList = document.getElementById('missingList');
+    matchedList.innerHTML = data.matched_keywords.length
+      ? data.matched_keywords.map(k => `<li>${escapeHtml(k)}</li>`).join('')
+      : '<li class="chip-list__empty">&mdash;</li>';
+    missingList.innerHTML = data.missing_keywords.length
+      ? data.missing_keywords.map(k => `<li>${escapeHtml(k)}</li>`).join('')
+      : '<li class="chip-list__empty">None &mdash; full coverage</li>';
+
+    const notesList = document.getElementById('notesList');
+    notesList.innerHTML = data.notes.length
+      ? data.notes.map(n => `<li>${escapeHtml(n)}</li>`).join('')
+      : '';
+
+    resultPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+});
+</script>
+{% endblock %}

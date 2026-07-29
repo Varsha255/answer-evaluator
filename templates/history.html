@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}History &mdash; Answer Evaluation Report{% endblock %}
+
+{% block content %}
+<section class="panel">
+  <div class="panel__header-row">
+    <p class="panel__eyebrow">Ledger of Past Evaluations</p>
+    <button class="btn btn--ghost" id="clearBtn">Clear Ledger</button>
+  </div>
+  <div class="table-wrap">
+    <table class="ledger-table" id="historyTable">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Question</th>
+          <th>Semantic %</th>
+          <th>Keyword %</th>
+          <th>Score</th>
+          <th>Grade</th>
+          <th>Engine</th>
+          <th>When</th>
+        </tr>
+      </thead>
+      <tbody id="historyBody">
+        <tr><td colspan="8" class="empty-row">Loading ledger&hellip;</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadHistory() {
+  const body = document.getElementById('historyBody');
+  const res = await fetch('/api/history');
+  const rows = await res.json();
+  if (!rows.length) {
+    body.innerHTML = '<tr><td colspan="8" class="empty-row">No evaluations recorded yet.</td></tr>';
+    return;
+  }
+  body.innerHTML = rows.map(r => `
+    <tr>
+      <td>${r.id}</td>
+      <td class="q-cell">${escapeHtml(r.question || '(no question text)')}</td>
+      <td>${r.semantic_similarity_pct}%</td>
+      <td>${r.keyword_coverage_pct}%</td>
+      <td>${r.final_score} / ${r.max_marks}</td>
+      <td><span class="grade-pill grade-pill--${r.grade_label.toLowerCase().replace(' ', '-')}">${r.grade_label}</span></td>
+      <td>${r.engine}</td>
+      <td>${r.created_at}</td>
+    </tr>
+  `).join('');
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+document.getElementById('clearBtn').addEventListener('click', async () => {
+  if (!confirm('Clear all evaluation history? This cannot be undone.')) return;
+  await fetch('/api/history/clear', { method: 'POST' });
+  loadHistory();
+});
+
+loadHistory();
+</script>
+{% endblock %}
